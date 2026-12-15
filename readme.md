@@ -1,6 +1,6 @@
 # BOS
 
-> **Migration in progress.** The old Nuxt 2 frontend lives in `legacy/` as a reference for the port and is removed at cutover. Everything else is the combined Nuxt 4 app. Work lands on the `next` branch; `master` still deploys the current production frontend until cutover.
+> **Migration in progress.** This is the combined Nuxt 4 app. Work lands on the `next` branch; `master` still deploys the previous frontend and API until cutover.
 
 ## How it fits together
 
@@ -12,6 +12,7 @@ One Nuxt 4 app on Cloudflare Workers with Drizzle and D1. Row types, validation 
 - **Images.** `POST /api/images` takes the raw image (PNG, JPEG, GIF or WebP, 10 MB), stores it as a private Cloudflare Image and returns `/api/images/:id`. Pictures are only served through the app, so they sit behind Access. A nightly job deletes uploads no card has referenced for a week.
 - **Pandle** writes are three fixed actions (create customer, update customer, create project). They are never retried, because a repeated create would duplicate the record.
 - `worker/index.ts` is the Worker entry. It wraps Nitro's build to add `/ws` and export `BosRoom`, so run `pnpm build` before `pnpm preview`, which runs the Worker with its Durable Object. `pnpm dev` serves the HTTP API only.
+- **Frontend.** A Vue 3 single-page app in `app/` (Pinia, typed `$fetch`, Tiptap, Chart.js, Bulma 1 in its light theme), served from the same Worker. `useDataStore` holds every row and the derived views; `useRealtime` keeps the WebSocket open and applies events by version. Forms are generated from the field maps in `shared/models`, so one component edits every kind of record. A save sends only the changed fields; if someone else saved first, their other changes merge in silently and you are only asked about a field you both changed. The old service worker at `/sw.js` is replaced by one that removes itself, so nobody keeps being served the previous app.
 - `mcp/` is a separate read-only Worker that lets an AI assistant search boards.
 
 ## Development
@@ -29,7 +30,7 @@ pnpm build
 node scripts/smoke.mjs
 ```
 
-Use `pnpm dev` for the HTTP API and `pnpm build && pnpm preview` for the full Worker including the WebSocket. The smoke test uses a temporary local D1 instance and generates its own JWT signing key. Keep real backups, secrets and database exports in private storage. The ignored `.private/` directory can hold short-lived local rehearsal files.
+Use `pnpm build && pnpm preview:local` to open the whole app in a browser with sample data at http://localhost:8800. It runs the Worker with its Durable Object and a small proxy that adds the identity header Cloudflare Access supplies in production. `pnpm dev` serves the HTTP API only, with no WebSocket and no identity. The smoke test uses a temporary local D1 instance and generates its own JWT signing key. Keep real backups, secrets and database exports in private storage. The ignored `.private/` directory can hold short-lived local rehearsal files.
 
 Generate schema changes with `pnpm migrations:generate:schema`. Review generated SQL, including foreign keys on SQLite table rebuilds, and commit the SQL and Drizzle metadata together. Wrangler records applied migrations. Test the fresh database and upgrade paths before applying to staging. Staging and production have separate Wrangler files because the Nitro-generated configuration for local preview cannot contain named environments.
 

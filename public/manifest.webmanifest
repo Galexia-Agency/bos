@@ -1,0 +1,13 @@
+{
+  "name": "Galexia Business Operating System",
+  "short_name": "BOS",
+  "lang": "en-GB",
+  "display": "standalone",
+  "start_url": "/",
+  "background_color": "#ffffff",
+  "theme_color": "#1a237e",
+  "icons": [
+    { "src": "/icon.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/apple-touch-icon-180x180.png", "sizes": "180x180", "type": "image/png" }
+  ]
+}

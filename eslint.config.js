@@ -2,7 +2,7 @@ import config from '@galexia-agency/eslint-config-galexia'
 import drizzle from 'eslint-plugin-drizzle'
 
 export default [
-  { ignores: ['legacy/**', '.nuxt/**', '.output/**', '.wrangler/**', 'vendor/**', 'worker-configuration.d.ts', '.private/**'] },
+  { ignores: ['.nuxt/**', '.output/**', '.wrangler/**', 'vendor/**', 'worker-configuration.d.ts', '.private/**'] },
   ...config,
   {
     plugins: { drizzle },

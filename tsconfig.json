@@ -14,7 +14,7 @@
     "mcp/**/*.ts",
     "tests/**/*.ts",
     "scripts/**/*.ts",
-    "worker-configuration.d.ts",
+    ".wrangler/worker-configuration.d.ts",
     "drizzle.config.ts",
     "worker/**/*.ts"
   ]

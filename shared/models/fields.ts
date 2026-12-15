@@ -38,7 +38,8 @@ export const contactFields = {
   title: { label: 'Gender', input: 'select', options: CONTACT_TITLES },
   f_name: text('First Name', { required: true }), l_name: text('Last Name'),
   tel: { label: 'Telephone', input: 'tel', noSpaces: true },
-  email: { label: 'Email', input: 'email', required: true, noSpaces: true },
+  // May hold several addresses separated by commas, so it is not a single-email input.
+  email: { label: 'Email', input: 'text', required: true, noSpaces: true },
   role: text('Role'), facebook: { label: 'Facebook Profile Link', input: 'url' }
 } satisfies Record<Columns<typeof contacts>, Field>
 

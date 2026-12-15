@@ -20,3 +20,18 @@ export type NewCard = typeof cards.$inferInsert
 export type PandleTransaction = typeof pandleTransactions.$inferSelect
 export type PandleMonth = typeof pandleDashboard.$inferSelect
 export type HostedImage = typeof images.$inferSelect
+
+/** The whole app in one response, from GET /api/bootstrap. */
+export interface Bootstrap {
+  clients: Client[]
+  contacts: Contact[]
+  products: Product[]
+  projects: Project[]
+  lists: List[]
+  cards: Card[]
+  months: PandleMonth[]
+  /** When each Pandle job last succeeded, as a Unix time in milliseconds. */
+  syncs: Record<string, number>
+  /** The company's incorporation date, from which the accounting years run. */
+  incorporation: string
+}

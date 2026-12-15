@@ -22,11 +22,6 @@ worker-configuration.d.ts
 .DS_Store
 .idea/
 
-# Legacy Nuxt 2 app (removed at cutover)
-legacy/node_modules/
-legacy/dist/
-legacy/.nuxt/
-legacy/.yarn/
 /dist/
 /static/
 /.netlify/
