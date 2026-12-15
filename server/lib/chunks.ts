@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm'
-import { chunks, type projects } from '../db/schema'
+import { chunks, type projects } from '../../shared/db/schema'
 import type { Db } from './db'
 import { sha256 } from './helpers'
 

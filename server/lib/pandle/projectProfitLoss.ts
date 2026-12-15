@@ -1,7 +1,7 @@
 import { Decimal } from 'decimal.js'
 import { and, eq, isNotNull, ne, sql } from 'drizzle-orm'
 import { z } from 'zod'
-import { projects } from '../../db/schema'
+import { projects } from '../../../shared/db/schema'
 import { pack } from '../chunks'
 import type { Db } from '../db'
 import { batches } from '../helpers'

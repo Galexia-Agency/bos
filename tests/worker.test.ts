@@ -3,7 +3,7 @@ import { useDb } from '../server/lib/db'
 import { expand, pack } from '../server/lib/chunks'
 import { withLock } from '../server/lib/locks'
 import { syncContact } from '../server/lib/google/contacts'
-import { projects, runs, pandleDashboard, clients } from '../server/db/schema'
+import { projects, runs, pandleDashboard, clients } from '../shared/db/schema'
 import { daily, refresh } from '../server/lib/jobs'
 import { calculate, projectProfitLoss } from '../server/lib/pandle/projectProfitLoss'
 import { PandleNotFound } from '../server/lib/pandle/signIn'
@@ -48,7 +48,7 @@ describe('Pandle', () => {
   it('runs jobs independently, suppresses duplicate days, and retains good data on errors', async () => {
     const db = useDb(env)
     await db.insert(clients).values({ business_name: 'Test', business_shortname: 'test' })
-    await db.insert(projects).values({ client_id: 1, name: 'Project', status: 'active', pandle_id: '42' })
+    await db.insert(projects).values({ client_id: 1, name: 'Project', status: 'On-Going', pandle_id: '42' })
     let valid = true
     const fetchMock = vi.fn(async (url: string) => {
       if (url.endsWith('sign_in')) return new Response(null, { headers: { client: 'c', uid: 'u', 'access-token': 'x' } })

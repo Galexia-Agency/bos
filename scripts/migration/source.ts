@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import { setTimeout as delay } from 'node:timers/promises'
 import { getTableColumns } from 'drizzle-orm'
-import { clients, contacts, projects, products, domains, lists, cards, pandleDashboard } from '../../server/db/schema'
+import { clients, contacts, projects, products, domains, lists, cards, pandleDashboard } from '../../shared/db/schema'
 
 export const tables = { clients, projects, contacts, domains, products, lists, cards, pandleDashboard }
 export type Table = keyof typeof tables

@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm'
-import { projects } from '../../db/schema'
+import { projects } from '../../../shared/db/schema'
 import { useDb } from '../../lib/db'
 import { bindings } from '../../lib/env'
 import { expand } from '../../lib/chunks'

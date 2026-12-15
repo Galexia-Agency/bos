@@ -4,7 +4,7 @@ import { parseEnv } from 'node:util'
 import { Decimal } from 'decimal.js'
 import { temporaryD1 } from '../tests/database'
 import { useDb } from '../server/lib/db'
-import { clients, projects, pandleDashboard } from '../server/db/schema'
+import { clients, projects, pandleDashboard } from '../shared/db/schema'
 import { daily } from '../server/lib/jobs'
 import type { Bindings } from '../server/lib/env'
 import type { Dataset } from './migration/source'
@@ -19,7 +19,7 @@ async function main() {
     await db.insert(clients).values({ business_name: 'Comparison', business_shortname: 'check' })
     const linked = source.records.projects.filter(row => row.pandle_id && row.pandle_id !== '0')
     for (const row of linked) {
-      await db.insert(projects).values({ id: Number(row.id), name: 'Comparison', status: 'check', client_id: 1, pandle_id: String(row.pandle_id) })
+      await db.insert(projects).values({ id: Number(row.id), name: 'Comparison', status: 'On-Going', client_id: 1, pandle_id: String(row.pandle_id) })
     }
     for (const row of source.records.pandleDashboard) await db.insert(pandleDashboard).values(row as typeof pandleDashboard.$inferInsert)
     const upstreamFetch = globalThis.fetch

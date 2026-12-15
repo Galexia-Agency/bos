@@ -22,6 +22,20 @@
       "when": 1797288317317,
       "tag": "0002_preserve_unlinked_contacts",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1797363229801,
+      "tag": "0003_drop_card_identity",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1797363241634,
+      "tag": "0004_board_tables",
+      "breakpoints": true
     }
   ]
 }

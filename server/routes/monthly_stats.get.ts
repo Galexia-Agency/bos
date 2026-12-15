@@ -1,4 +1,4 @@
-import { pandleDashboard } from '../db/schema'
+import { pandleDashboard } from '../../shared/db/schema'
 import { useDb } from '../lib/db'
 import { bindings } from '../lib/env'
 import { refresh } from '../lib/jobs'
