@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "bos-api-staging",
+  "name": "bos-app-staging",
   "compatibility_date": "2026-12-14",
   "main": "worker/index.ts",
   "assets": { "directory": ".output/public", "binding": "ASSETS", "run_worker_first": true },
@@ -17,10 +17,10 @@
   ],
   "vars": {
     "BOS_ENV": "staging",
-    "WRITE_ENABLED": "false",
+    "WRITE_ENABLED": "true",
     "ACCESS_TEAM_DOMAIN": "galexia.cloudflareaccess.com",
     "ACCESS_AUD": "30307b6c89c8001191bf27b556916d910494f1700ae92e67f78cf0991532aae5",
-    "ALLOWED_ORIGINS": "https://bos.galexia.agency,http://localhost:8888,http://localhost:3000"
+    "ALLOWED_ORIGINS": ""
   },
   "triggers": {
     "crons": []
@@ -36,7 +36,7 @@
   ],
   "routes": [
     {
-      "pattern": "api-staging.galexia.agency",
+      "pattern": "bos-staging.galexia.agency",
       "custom_domain": true
     }
   ]
