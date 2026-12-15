@@ -1,23 +1,26 @@
 {
-  "$schema": "cloudflare/node_modules/wrangler/config-schema.json",
-  "name": "bos",
-  "account_id": "8259f9bfa45a74a587d6a90822de442d",
-  "main": "cloudflare/index.mjs",
-  "compatibility_date": "2026-12-15",
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "bos-api-local",
+  "compatibility_date": "2026-12-14",
   "workers_dev": false,
   "preview_urls": false,
-  "assets": {
-    "directory": "./dist",
-    "binding": "ASSETS",
-    "not_found_handling": "single-page-application",
-    "run_worker_first": true
-  },
-  "vars": {
-    "ACCESS_TEAM_DOMAIN": "galexia.cloudflareaccess.com",
-    "ACCESS_AUD": "30307b6c89c8001191bf27b556916d910494f1700ae92e67f78cf0991532aae5"
-  },
-  "routes": [
-    { "pattern": "bos.galexia.agency", "custom_domain": true }
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "bos-api-local",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "drizzle",
+      "migrations_table": "migrations"
+    }
   ],
-  "observability": { "enabled": true }
+  "vars": {
+    "BOS_ENV": "local",
+    "WRITE_ENABLED": "false"
+  },
+  "triggers": {
+    "crons": []
+  },
+  "observability": {
+    "enabled": true
+  }
 }
