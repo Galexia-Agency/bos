@@ -95,3 +95,8 @@ sw.*
 .yarn
 
 .yarnrc.yml
+
+# Cloudflare local state and private deployment tools
+.wrangler/
+.private/
+.dev.vars*
