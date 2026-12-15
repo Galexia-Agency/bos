@@ -28,7 +28,8 @@
     "migrations:apply:production": "wrangler d1 migrations apply DB --remote --config wrangler.production.jsonc",
     "db:boards": "tsx scripts/migration/boards-cli.ts",
     "db:images": "tsx scripts/migration/images-cli.ts",
-    "preview:local": "node scripts/preview.mjs --seed"
+    "preview:local": "node scripts/preview.mjs --seed",
+    "rehearse": "tsx scripts/rehearsal/index.ts"
   },
   "dependencies": {
     "@fortawesome/fontawesome-svg-core": "7.3.1",

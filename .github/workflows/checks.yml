@@ -1,4 +1,4 @@
-name: API checks
+name: Checks
 on:
   pull_request:
   push:
@@ -40,6 +40,15 @@ jobs:
       - run: pnpm run "$CHECK_SCRIPT"
         env:
           CHECK_SCRIPT: ${{ matrix.script }}
+  rehearsal:
+    name: Migration rehearsal
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+        with:
+          package-token: ${{ secrets.GITHUB_TOKEN }}
+      - run: pnpm rehearse
   build:
     name: Build and Worker smoke test
     runs-on: ubuntu-latest
@@ -54,7 +63,7 @@ jobs:
         if: inputs.upload-worker
         uses: actions/upload-artifact@v7
         with:
-          name: bos-api-worker
+          name: bos-app-worker
           path: |
             .output/server/
             .output/public/

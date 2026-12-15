@@ -61,27 +61,22 @@ function run() {
 
     return
   }
-  // rollback: tables -> projects.lists
-  verifyBoards(db)
+  // rollback: tables -> projects.lists. It is needed after new edits, so the tables are expected to differ from the old JSON.
+  if (db.prepare('PRAGMA foreign_key_check').all().length) throw new Error('Foreign key violation')
   const { projects, clients } = load(db)
   const names = new Map(clients.map(client => [client.id, client]))
   const owners = db.prepare('SELECT id, client_id FROM projects').all() as { id: number, client_id: number }[]
-  const boards = boardsToJson(
+  const rebuilt = boardsToJson(
     db.prepare('SELECT * FROM lists').all() as never[], db.prepare('SELECT * FROM cards').all() as never[],
     owners.map(project => ({ id: project.id, client: names.get(project.client_id)! }))
   )
-  for (const project of projects) {
-    if (JSON.stringify(boardContent(boards.get(project.id)!)) !== JSON.stringify(boardContent(project.lists))) {
-      console.info(`Project ${project.id}: board differs from the saved JSON and will be rewritten`)
-    }
-  }
-  const sql = rollbackStatements(boards)
+  // Only boards that actually changed are rewritten. Untouched projects keep their version and timestamp.
+  const changed = new Map([...rebuilt].filter(([id]) => JSON.stringify(boardContent(rebuilt.get(id)!)) !== JSON.stringify(boardContent(projects.find(project => project.id === id)!.lists))))
+  const sql = rollbackStatements(changed)
   for (const statement of sql) db.exec(statement)
-  for (const project of owners) {
-    const row = db.prepare('SELECT lists FROM projects WHERE id = ?').get(project.id) as { lists: string }
-    if (row.lists !== boards.get(project.id)) throw new Error(`Rollback rehearsal mismatch in project ${project.id}`)
-  }
-  console.info('Rollback rehearsal verified for', owners.length, 'projects')
+  // Proof: with the rebuilt JSON in place, the old JSON and the tables must agree exactly, for every project.
+  verifyBoards(db)
+  console.info(`Rollback rehearsal verified: ${changed.size} of ${owners.length} projects changed, and the rebuilt JSON matches the tables`)
   if (!apply) return console.info('Dry run: nothing written. Add --apply to write.')
   execute(sql)
   console.info('Rollback applied')

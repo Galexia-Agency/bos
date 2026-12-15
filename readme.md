@@ -38,14 +38,14 @@ Generate schema changes with `pnpm migrations:generate:schema`. Review generated
 
 | Target | Worker and D1 database | Host |
 | --- | --- | --- |
-| Staging | `bos-api-staging` | `api-staging.galexia.agency` |
-| Production | `bos-api` | `api.galexia.agency` |
+| Staging | `bos-app-staging`, D1 `bos-api-staging` | `bos-staging.galexia.agency` |
+| Production | `bos-app`, D1 `bos-api` | none yet: inert until cutover (see [the runbook](docs/migration-runbook.md)) |
 
 Use the existing BOS Access application. Configure its audience and team hostname in Wrangler. The app is same-origin, so `ALLOWED_ORIGINS` only needs extra entries for local development. Disable `workers.dev` and deployment preview URLs. Use `WRITE_ENABLED=false` to pause every write (anything but `GET`), including the Pandle jobs, whenever a frozen dataset is needed.
 
 Pipe the legacy `GOOGLE_*` and `PANDLE_*` environment entries over SSH to `pnpm exec tsx scripts/migration/worker-secrets.ts staging` or `production`. The utility uploads the values via Wrangler without printing them. Runner credentials for the deployment workflow belong in the designated GitHub environment, with `CLOUDFLARE_API_TOKEN` and the `CLOUDFLARE_ACCOUNT_ID` variable. Grant the repository read access to the Galexia ESLint package.
 
-Pushes to `master` validate and deploy to production automatically. Run **Deploy BOS API** manually from `master` or `codex/workers-d1-migration` to deploy to staging. Both paths apply D1 migrations and deploy the tested build only after validation succeeds.
+Nothing deploys by itself. Run **Deploy BOS** from GitHub Actions on any branch and choose `staging` or `production`; it validates, applies the D1 migrations for that target, and deploys the tested build. The production Worker is inert until the cutover.
 
 Lint, type checking, tests and the Worker build run as four parallel jobs. The Worker smoke test runs in the build job once the compiled Worker is available.
 
@@ -62,6 +62,8 @@ D1 Time Travel was rehearsed on staging by restoring a pre-test bookmark and com
 The December 2026 cutover routes the existing API hostname through a Worker route on the original proxied DNS record. To freeze the Worker while preserving that route, redeploy with `--var WRITE_ENABLED:false`. The EasyEngine PHP container remains stopped during the observation period. Cron entries 20 and 21 retain their IDs with their commands temporarily set to `true`. To restore the legacy scheduler during rollback, set those commands to `sh -c 'php components/pandle/monthly_stats.php'` and `sh -c 'php components/pandle/project_profit_loss.php'`, respectively.
 
 ## Board data migration
+
+The full plan, with a staging rehearsal, cutover and rollback, is in [docs/migration-runbook.md](docs/migration-runbook.md). `pnpm rehearse` rehearses the data steps locally at production scale.
 
 Boards move from the `projects.lists` JSON into the `lists` and `cards` tables, and Pandle ledgers into `pandle_transactions`. Apply the D1 migrations first, then use the CLI. Everything is a dry run unless `--apply` is passed.
 
