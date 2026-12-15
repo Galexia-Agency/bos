@@ -3,7 +3,7 @@ export default defineNuxtConfig({
   devtools: { enabled: false },
   nitro: {
     preset: 'cloudflare_module',
-    cloudflare: { deployConfig: true, nodeCompat: true }
+    cloudflare: { nodeCompat: true }
   },
   typescript: { strict: true }
 })

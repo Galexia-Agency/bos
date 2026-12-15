@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { cloudinaryUrls, copyAll, copyImage, rewriteDescription } from '../scripts/migration/images'
 import { backfillStatements, boardContent, boardsToJson, convertBoards, rollbackStatements, verifyBoards, type SourceClient, type SourceProject } from '../scripts/migration/boards'
 
 const migrations = readdirSync('drizzle').filter(name => name.endsWith('.sql')).sort()
@@ -133,5 +134,46 @@ describe('rollback statements', () => {
     expect(statements.every(statement => Buffer.byteLength(statement) < 99000)).toBe(true)
     for (const statement of statements) db.exec(statement)
     expect(db.prepare('SELECT lists, version FROM projects WHERE id = 1').get()).toEqual({ lists: json, version: 2 })
+  })
+})
+
+describe('Cloudinary copy', () => {
+  const card = (id: string, description: string | null) => ({ id, description })
+  const first = 'https://res.cloudinary.com/demo/image/upload/v1/BOS/one.png'
+  const second = 'https://res.cloudinary.com/demo/image/upload/v1/BOS/two.jpg'
+  const cards = [card('a', `<p><img src="${first}"> and <img src="${first}"></p>`), card('b', `<img src="${second}" loading="lazy">`), card('c', null), card('d', '<p>none</p>')]
+
+  it('finds each distinct picture once and rewrites every use', () => {
+    expect(cloudinaryUrls(cards)).toEqual([first, second])
+    expect(rewriteDescription(cards[0]!.description!, new Map([[first, 'new-1']]))).toBe('<p><img src="/api/images/new-1"> and <img src="/api/images/new-1"></p>')
+    expect(rewriteDescription(cards[1]!.description!, new Map())).toBe(cards[1]!.description)
+  })
+
+  it('copies pictures, records them, and reports a failure without losing the rest', async () => {
+    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1, 2, 3, 4])
+    const fetchMock = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+      const target = String(url)
+      if (target === first) return new Response(png)
+      if (target === second) return new Response(null, { status: 404 })
+      expect(init?.headers).toMatchObject({ Authorization: 'Bearer token' })
+      expect((init?.body as FormData).get('requireSignedURLs')).toBe('true')
+
+      return Response.json({ success: true, result: { id: 'cf-1' } })
+    })
+    const result = await copyAll(cards, new Map(), { fetch: fetchMock as unknown as typeof fetch, accountId: 'acct', token: 'token' }, new Date('2026-12-15T00:00:00Z'))
+    expect(result.failed).toEqual([{ url: second, reason: 'Download failed (404)' }])
+    expect(result.mapping.get(first)).toBe('cf-1')
+    expect(result.statements).toHaveLength(2)
+    expect(result.statements[0]).toContain('INSERT INTO "images"')
+    expect(result.statements[1]).toContain('UPDATE cards SET description=CAST(X\'')
+    // A second run reuses the copy and only retries the failure.
+    const again = await copyAll(cards, result.mapping, { fetch: fetchMock as unknown as typeof fetch, accountId: 'acct', token: 'token' })
+    expect(again.statements).toHaveLength(1)
+    expect(again.failed).toHaveLength(1)
+  })
+
+  it('refuses a file that is not an image', async () => {
+    const html = vi.fn(async () => new Response('<html>login</html>'))
+    await expect(copyImage(first, { fetch: html as unknown as typeof fetch, accountId: 'a', token: 't' })).rejects.toThrow('Not a PNG')
   })
 })

@@ -8,7 +8,7 @@ BOS MCP is a separate Cloudflare Worker with three read-only tools.
 | `search_cards` | Find cards across projects by title, description, assignee, list, project or client. |
 | `get_project_cards` | Get a project board by ID, with cards grouped under their lists in board order. |
 
-The tools query BOS D1 on demand. They read the board JSON saved with each project and rebuild large boards from `project_chunks`. Card descriptions are returned as text, with a 1,200-character preview. To see only active cards and lists, pass `includeArchived: false`. For cross-project search, follow `next` until it is null when you need every match. An empty page can have a continuation if more projects remain to be searched.
+The tools query BOS D1 on demand. They read the `lists` and `cards` tables, in board order. Card descriptions are returned as text, with a 1,200-character preview. To see only active cards and lists, pass `includeArchived: false`. For cross-project search, follow `next` until it is null when you need every match. An empty page can have a continuation if more cards remain to be searched.
 
 ## Deployment
 

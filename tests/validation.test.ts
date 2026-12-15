@@ -19,13 +19,14 @@ describe('validation derived from the schema', () => {
     expect(projectInsert.safeParse({ ...project, bb_revenue: '£12' }).success).toBe(false)
     expect(productInsert.parse({ name: 'Care plan', type: 'Monthly', price: '9' }).price).toBe('9.00')
   })
-  it('requires the row id and version on updates and accepts partial changes', () => {
+  it('requires the version on updates, accepts partial changes and refuses to move a row', () => {
     expect(projectUpdate.safeParse({ name: 'New' }).success).toBe(false)
-    expect(projectUpdate.parse({ id: 3, version: 2, name: 'New' })).toEqual({ id: 3, version: 2, name: 'New' })
-    expect(clientUpdate.parse({ id: 1, version: 1, billing_email: 'A@Example.com' }).billing_email).toBe('a@example.com')
+    expect(projectUpdate.parse({ version: 2, name: 'New' })).toEqual({ version: 2, name: 'New' })
+    expect(projectUpdate.parse({ version: 2, client_id: 9 })).toEqual({ version: 2 })
+    expect(clientUpdate.parse({ version: 1, billing_email: 'A@Example.com' }).billing_email).toBe('a@example.com')
   })
   it('refuses embedded base64 images in card descriptions', () => {
-    const card = { list_id: 'l', title: 'Card' }
+    const card = { title: 'Card' }
     expect(cardInsert.safeParse({ ...card, description: '<p><img src="data:image/png;base64,AAAA"></p>' }).success).toBe(false)
     expect(cardInsert.safeParse({ ...card, description: '<p><img src="/api/images/abc"></p>' }).success).toBe(true)
   })

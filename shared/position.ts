@@ -16,3 +16,10 @@ export function initialPositions(count: number) {
 export function positionAt(sorted: string[], index: number) {
   return generateKeyBetween(sorted[index - 1] ?? null, sorted[index] ?? null)
 }
+
+/** Sort order for anything with a position. Equal positions (two simultaneous moves) fall back to id so every client agrees. */
+export function byPosition(a: { position: string, id: string | number }, b: { position: string, id: string | number }) {
+  if (a.position !== b.position) return a.position < b.position ? -1 : 1
+
+  return String(a.id) < String(b.id) ? -1 : String(a.id) > String(b.id) ? 1 : 0
+}

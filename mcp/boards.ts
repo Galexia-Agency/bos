@@ -1,76 +1,31 @@
-import { z } from 'zod'
-import { sha256 } from '../server/lib/helpers'
-import { projectPayloadPrefix } from '../server/lib/chunks'
-
+// Read-only board queries for the MCP tools. Boards live in the `lists` and `cards` tables, in position order.
 type Parameter = string | number
 export type Query = <Row>(sql: string, params: Parameter[]) => Promise<Row[]>
 
 type Project = { id: number, name: string, client: string | null, status: string }
-type Board = Project & { lists: string | null }
+type Row = {
+  list_id: string, list_title: string, list_archived: number,
+  card_id: string | null, title: string | null, description: string | null, due_date: string | null, card_archived: number | null
+}
+type SearchRow = Row & { project_id: number, project_name: string, client: string | null, status: string }
+type Card = { id: string, title: string, description: string, dueDate: string | null, archived: boolean }
+type List = { id: string, title: string, archived: boolean }
 
 const projectFields = 'p.id, p.name, c.business_name AS client, p.status'
 const projectTables = 'FROM projects p LEFT JOIN clients c ON c.id = p.client_id'
-const nullableText = z.string().nullish()
-const card = z.object({
-  id: z.string(),
-  title: z.string(),
-  description: nullableText,
-  date: nullableText,
-  assignee: nullableText,
-  archived: z.boolean().nullish()
-})
-const board = z.array(z.object({
-  id: z.string(),
-  title: z.string(),
-  archived: z.boolean().nullish(),
-  items: z.array(card)
-}))
 const noMarkup = (text: string) => text.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()
-type Card = { id: string, title: string, description: string, dueDate: string | null, assignee: string | null, archived: boolean }
-type List = { id: string, title: string, archived: boolean }
-type Entry = { list: List, card: Card | null }
+const order = 'l.position COLLATE BINARY, l.id, c.position COLLATE BINARY, c.id'
 
-async function readLists(query: Query, project: Board) {
-  let json = project.lists || '[]'
-  if (json.startsWith(projectPayloadPrefix)) {
-    const token = json
-    const pieces = await query<{ data: string }>('SELECT data FROM project_chunks WHERE token = ? ORDER BY part', [token])
-    json = pieces.map(piece => piece.data).join('')
-    if (projectPayloadPrefix + await sha256(json) !== token) throw new Error('Incomplete board payload')
-  }
+const list = (row: Row): List => ({ id: row.list_id, title: row.list_title, archived: row.list_archived === 1 })
+const card = (row: Row): Card => ({
+  id: row.card_id!, title: row.title ?? '', description: row.description ? noMarkup(row.description) : '',
+  dueDate: row.due_date || null, archived: row.card_archived === 1
+})
 
-  return board.parse(JSON.parse(json))
-}
-
-async function boardEntries(query: Query, project: Board, includeArchived: boolean) {
-  const lists = await readLists(query, project)
-
-  return lists.filter(list => includeArchived || !list.archived).flatMap<Entry>(list => {
-    const fields = { id: list.id, title: list.title, archived: list.archived === true }
-    const cards = list.items.filter(item => includeArchived || !item.archived)
-
-    return cards.length ? cards.map(item => ({
-      list: fields,
-      card: {
-        id: item.id,
-        title: item.title,
-        description: item.description ? noMarkup(item.description) : '',
-        dueDate: item.date || null,
-        assignee: item.assignee || null,
-        archived: item.archived === true
-      }
-    })) : [{ list: fields, card: null }]
-  })
-}
-
-function preview(card: Card) {
+function preview(item: Card) {
   const maxLength = 1200
 
-  return { ...card, description: card.description.slice(0, maxLength), descriptionTruncated: card.description.length > maxLength }
-}
-
-function summary({ id, name, client, status }: Project): Project {
-  return { id, name, client, status }
+  return { ...item, description: item.description.slice(0, maxLength), descriptionTruncated: item.description.length > maxLength }
 }
 
 export async function searchProjects(query: Query, text: string, after: number, limit: number) {
@@ -85,49 +40,58 @@ export async function searchProjects(query: Query, text: string, after: number, 
   return { projects, nextAfter: rows.length > limit ? projects.at(-1)!.id : null }
 }
 
+/** A board page counts a list with no visible cards as one entry, so empty lists still appear. */
 export async function getProjectCards(query: Query, projectId: number, offset: number, limit: number, includeArchived: boolean) {
-  const [project] = await query<Board>(`SELECT ${projectFields}, p.lists ${projectTables} WHERE p.id = ?`, [projectId])
+  const [project] = await query<Project>(`SELECT ${projectFields} ${projectTables} WHERE p.id = ?`, [projectId])
   if (!project) return { project: null, lists: [], nextOffset: null }
-  const entries = await boardEntries(query, project, includeArchived)
+  const archived = includeArchived ? 1 : 0
+  const rows = await query<Row>(
+    `SELECT l.id AS list_id, l.title AS list_title, l.archived AS list_archived,
+            c.id AS card_id, c.title, c.description, c.due_date, c.archived AS card_archived
+     FROM lists l LEFT JOIN cards c ON c.list_id = l.id AND (? = 1 OR c.archived = 0)
+     WHERE l.project_id = ? AND (? = 1 OR l.archived = 0)
+     ORDER BY ${order} LIMIT ? OFFSET ?`,
+    [archived, projectId, archived, limit + 1, offset]
+  )
   const groups = new Map<string, List & { cards: ReturnType<typeof preview>[] }>()
-  for (const entry of entries.slice(offset, offset + limit)) {
-    const list = groups.get(entry.list.id) ?? { ...entry.list, cards: [] }
-    if (entry.card) list.cards.push(preview(entry.card))
-    groups.set(entry.list.id, list)
+  for (const row of rows.slice(0, limit)) {
+    const group = groups.get(row.list_id) ?? { ...list(row), cards: [] }
+    if (row.card_id) group.cards.push(preview(card(row)))
+    groups.set(row.list_id, group)
   }
 
-  return { project: summary(project), lists: [...groups.values()], nextOffset: offset + limit < entries.length ? offset + limit : null }
+  return { project, lists: [...groups.values()], nextOffset: rows.length > limit ? offset + limit : null }
 }
 
-export async function searchCards(query: Query, text: string, limit: number, includeArchived: boolean, startProjectId: number, startOffset: number) {
+/** Scans cards in project, list and card order. Each call looks at a bounded number of rows, so follow `next`. */
+export async function searchCards(query: Query, text: string, limit: number, includeArchived: boolean, startOffset: number) {
   const terms = text.toLowerCase().split(/\s+/).filter(Boolean)
-  let projectId = startProjectId
-  let offset = startOffset
-  const cards = []
-  const batchSize = 8
+  const archived = includeArchived ? 1 : 0
+  const batchSize = 200
   const batchesPerRequest = 4
-  // Bound D1 reads, including when a search has few or no matches.
+  const cards = []
+  let offset = startOffset
   for (let batch = 0; batch < batchesPerRequest; batch++) {
-    const projects = await query<Board>(
-      `SELECT ${projectFields}, p.lists ${projectTables} WHERE p.id >= ? ORDER BY p.id LIMIT ?`, [projectId, batchSize]
+    const rows = await query<SearchRow>(
+      `SELECT l.id AS list_id, l.title AS list_title, l.archived AS list_archived,
+              c.id AS card_id, c.title, c.description, c.due_date, c.archived AS card_archived,
+              p.id AS project_id, p.name AS project_name, cl.business_name AS client, p.status
+       FROM cards c JOIN lists l ON l.id = c.list_id JOIN projects p ON p.id = l.project_id
+       LEFT JOIN clients cl ON cl.id = p.client_id
+       WHERE (? = 1 OR (c.archived = 0 AND l.archived = 0))
+       ORDER BY p.id, ${order} LIMIT ? OFFSET ?`,
+      [archived, batchSize, offset]
     )
-    for (const project of projects) {
-      const entries = await boardEntries(query, project, includeArchived)
-      for (let index = project.id === projectId ? offset : 0; index < entries.length; index++) {
-        const { list, card } = entries[index]!
-        if (!card) continue
-        const haystack = [card.title, card.description, card.assignee, list.title, project.name, project.client].join(' ').toLowerCase()
-        if (!terms.every(term => haystack.includes(term))) continue
-        if (cards.length === limit) {
-          return { cards, next: { projectId: project.id, offset: index } }
-        }
-        cards.push({ project: summary(project), list, card: preview(card) })
-      }
-      projectId = project.id + 1
-      offset = 0
+    for (const [index, row] of rows.entries()) {
+      const item = card(row)
+      const haystack = [item.title, item.description, row.list_title, row.project_name, row.client].join(' ').toLowerCase()
+      if (!terms.every(term => haystack.includes(term))) continue
+      if (cards.length === limit) return { cards, next: { offset: offset + index } }
+      cards.push({ project: { id: row.project_id, name: row.project_name, client: row.client, status: row.status }, list: list(row), card: preview(item) })
     }
-    if (projects.length < batchSize) return { cards, next: null }
+    offset += rows.length
+    if (rows.length < batchSize) return { cards, next: null }
   }
 
-  return { cards, next: { projectId, offset } }
+  return { cards, next: { offset } }
 }

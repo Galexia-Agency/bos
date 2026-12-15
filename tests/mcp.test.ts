@@ -5,7 +5,6 @@ import { exportJWK, generateKeyPair, SignJWT } from 'jose'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { getProjectCards, searchCards, searchProjects } from '../mcp/boards'
 import worker, { createServer, d1Query } from '../mcp/worker'
-import { splitPayload } from '../server/lib/chunks'
 
 let db: DatabaseSync
 const query = async <Row>(sql: string, params: (string | number)[]) => db.prepare(sql).all(...params) as Row[]
@@ -14,16 +13,16 @@ beforeEach(() => {
   db = new DatabaseSync(':memory:')
   db.exec(`
     CREATE TABLE clients (id INTEGER, business_name TEXT);
-    CREATE TABLE projects (id INTEGER, client_id INTEGER, name TEXT, status TEXT, lists TEXT);
-    CREATE TABLE project_chunks (token TEXT, part INTEGER, data TEXT);
+    CREATE TABLE projects (id INTEGER, client_id INTEGER, name TEXT, status TEXT);
+    CREATE TABLE lists (id TEXT, project_id INTEGER, title TEXT, archived INTEGER, position TEXT);
+    CREATE TABLE cards (id TEXT, list_id TEXT, title TEXT, description TEXT, due_date TEXT, archived INTEGER, position TEXT);
     INSERT INTO clients VALUES (1, 'Example Client');
-    INSERT INTO projects VALUES (1, 1, 'Website', 'active', NULL), (2, 1, 'Hosting', 'active', NULL);
+    INSERT INTO projects VALUES (1, 1, 'Website', 'On-Going'), (2, 1, 'Hosting', 'On-Going');
+    INSERT INTO lists VALUES ('queue', 1, 'Queue', 0, 'a0'), ('done', 1, 'Done', 1, 'a1'), ('empty', 1, 'Empty', 0, 'a2'), ('l', 2, 'Queue', 0, 'a0');
+    INSERT INTO cards VALUES ('a', 'queue', 'Check certificate', '<p>For the public site</p>', NULL, 0, 'a0'),
+      ('b', 'done', 'Old certificate', NULL, NULL, 0, 'a0');
   `)
-  db.prepare('UPDATE projects SET lists = ? WHERE id = 1').run(JSON.stringify([
-    { id: 'queue', title: 'Queue', items: [{ id: 'a', title: 'Check certificate', description: '<p>For the public site</p>' }] },
-    { id: 'done', title: 'Done', archived: true, items: [{ id: 'b', title: 'Old certificate' }] },
-    { id: 'empty', title: 'Empty', items: [] }
-  ]))
+  db.prepare('INSERT INTO cards VALUES (\'c\', \'l\', \'Renew certificate\', ?, NULL, 0, \'a0\')').run('x'.repeat(450000))
 })
 
 afterEach(() => {
@@ -48,19 +47,16 @@ test('groups cards in board order with archive filtering, empty lists and paging
   expect((await getProjectCards(query, 1, page.nextOffset!, 1, false)).lists).toMatchObject([{ title: 'Empty', cards: [] }])
 })
 
-test('searches both inline and chunked boards and continues without skipping matches', async () => {
-  const { value, parts } = await splitPayload(JSON.stringify([
-    { id: 'l', title: 'Queue', items: [{ id: 'c', title: 'Renew certificate', description: 'x'.repeat(450000) }] }
-  ]))
-  db.prepare('UPDATE projects SET lists = ? WHERE id = 2').run(value)
-  const insert = db.prepare('INSERT INTO project_chunks VALUES (?, ?, ?)')
-  for (const part of parts.reverse()) insert.run(value, part.part, part.data)
-  const page = await searchCards(query, 'certificate', 1, false, 1, 0)
+test('searches across projects and continues without skipping matches', async () => {
+  const page = await searchCards(query, 'certificate', 1, false, 0)
   expect(page.cards[0]?.card.id).toBe('a')
-  expect(page.next).toEqual({ projectId: 2, offset: 0 })
-  const next = await searchCards(query, 'certificate', 1, false, page.next!.projectId, page.next!.offset)
+  expect(page.next).toEqual({ offset: 1 })
+  const next = await searchCards(query, 'certificate', 1, false, page.next!.offset)
   expect(next.cards[0]?.card).toMatchObject({ id: 'c', descriptionTruncated: true })
   expect(next.next).toBeNull()
+  // Archived lists are included on request, and a client name narrows the search.
+  expect((await searchCards(query, 'old certificate', 5, true, 0)).cards.map(item => item.card.id)).toEqual(['b'])
+  expect((await searchCards(query, 'example client certificate', 5, false, 0)).cards).toHaveLength(2)
 })
 
 test('publishes three read-only MCP tools and refuses unauthenticated HTTP access', async () => {

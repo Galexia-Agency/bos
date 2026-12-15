@@ -32,7 +32,7 @@ async function request(path: string, init: RequestInit) {
 
 export type Pandle = (path: string) => Promise<unknown>
 
-export async function signIn(env: Bindings): Promise<Pandle> {
+async function authenticate(env: Bindings) {
   if (!env.PANDLE_USERNAME || !env.PANDLE_PASSWORD || !env.PANDLE_COMPANY_ID) throw upstream()
   const headers = new Headers({ Accept: 'application/json', Origin: 'https://api.galexia.agency' })
   const res = await request('/auth/sign_in', {
@@ -50,9 +50,36 @@ export async function signIn(env: Bindings): Promise<Pandle> {
     headers.set(key, value)
   }
 
+  return headers
+}
+
+const company = (env: Bindings, path: string) => `/companies/${encodeURIComponent(env.PANDLE_COMPANY_ID)}${path}`
+
+export async function signIn(env: Bindings): Promise<Pandle> {
+  const headers = await authenticate(env)
+
   return async path => {
-    const result = await request(`/companies/${  encodeURIComponent(env.PANDLE_COMPANY_ID)  }${path}`, { headers })
+    const result = await request(company(env, path), { headers })
 
     return result.json()
   }
+}
+
+/**
+ * A single write to Pandle. It is never retried: a create that timed out may have succeeded, and repeating it would
+ * duplicate the customer or project. A failure is reported and the caller decides what to do.
+ */
+export async function pandleWrite(env: Bindings, method: 'POST' | 'PATCH', path: string, body: unknown): Promise<unknown> {
+  const headers = await authenticate(env)
+  headers.set('Content-Type', 'application/json')
+  const response = await fetch(endpoint + company(env, path), {
+    method, headers, body: JSON.stringify(body), redirect: 'manual', signal: AbortSignal.timeout(15000)
+  }).catch(() => null)
+  if (!response?.ok) {
+    console.warn({ event: 'pandle-write-failure', method, status: response?.status ?? 'network' })
+    await response?.body?.cancel()
+    throw upstream()
+  }
+
+  return response.json()
 }

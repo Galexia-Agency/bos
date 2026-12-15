@@ -7,6 +7,8 @@ import { useDb, type Db } from './db'
 import { signIn, type Pandle } from './pandle/signIn'
 import { withLock } from './locks'
 import { upstream } from './helpers'
+import { cleanupImages } from './images'
+import { publish } from './realtime'
 
 export type Task = (args: { db: Db, api: Pandle, env: Bindings, force: boolean, progress: () => void }) => Promise<void>
 const tasks = { 'sync:monthly-stats': refreshMonthly, 'sync:project-profit-loss': refreshProjects }
@@ -26,6 +28,7 @@ export async function refresh(env: Bindings, job: Job, force = false, day?: stri
       const api = await signIn(env)
       await tasks[job]({ db, api, env, force, progress: () => { processed++ } })
       status = 'success'
+      await publish(env, { type: 'sync.finished', job: job.replace('sync:', '') as 'monthly-stats' | 'project-profit-loss' })
     } catch {
       throw upstream()
     } finally {
@@ -39,5 +42,7 @@ export async function refresh(env: Bindings, job: Job, force = false, day?: stri
 export async function daily(env: Bindings, time: number) {
   const day = new Date(time).toISOString().slice(0, 10)
   const outcomes = await Promise.allSettled((Object.keys(tasks) as Job[]).map(job => refresh(env, job, false, day)))
+  // Housekeeping runs even when Pandle is down.
+  if (env.IMAGES) await cleanupImages(useDb(env), env, time).then(result => console.info({ event: 'image-cleanup', ...result }), () => console.warn({ event: 'image-cleanup-failed' }))
   if (outcomes.some(outcome => outcome.status === 'rejected')) throw new Error('Pandle daily refresh incomplete')
 }
