@@ -53,8 +53,8 @@ The existing `/.netlify/functions/pandle_request`, `upload-image`, and
 `delete-image` URLs now execute in the Worker. Keeping these URLs also supports
 already-open clients and cached PWA sessions. Cloudinary remains the image
 provider; there is no storage or frontend framework migration in this change.
-The old `functions/` implementations and `netlify.toml` remain only for rollback
-and the legacy Netlify hostname's redirect.
+The old `functions/` implementations and `netlify.toml` remain as historical
+references; Cloudflare does not execute them.
 
 Configure these five Worker secrets with `wrangler secret bulk` or the Cloudflare
 dashboard, never in frontend build variables or committed files:
@@ -75,12 +75,12 @@ The GitHub repository is connected to the `bos` Worker's Builds settings:
 - Production branch: `master`; disable non-production deployment builds.
 - Root directory: repository root.
 - Build command: `bash cloudflare/build.sh`.
-- Deploy command: `npm --prefix cloudflare run deploy`.
-- Build variables: `NODE_VERSION=24.12.0`, `SKIP_DEPENDENCY_INSTALL=1`, plus the
+- Deploy command: `bash cloudflare/deploy.sh`.
+- Build variables: `NODE_VERSION=24.22.1`, `SKIP_DEPENDENCY_INSTALL=1`, plus the
   existing public `PANDLE_COMPANY_ID` and `COMPANY_INCORPORATION` values.
 
-The build script installs and generates the legacy app using an isolated Node 16
-and Yarn 1 toolchain, then installs and tests the Worker using Node 24. Cloudflare
+The scripts select both runtimes explicitly: the legacy app uses an isolated Node
+16 and Yarn 1 toolchain, and hosting checks and deployment use Node 24. Cloudflare
 Builds supplies deployment credentials. GitHub Actions runs the same generation,
 accounting checks, hosting tests, and dry run on pull requests. Set the two public
 build values as GitHub repository Actions variables as well.
@@ -92,12 +92,11 @@ with a Cloudflare Worker Custom Domain for `bos.galexia.agency`. The Worker serv
 all content directly from its asset binding and never fetches the Netlify origin.
 The existing BOS Access application and policy remain in front of this hostname.
 
-For rollback, first remove the Worker Custom Domain and any remaining
-`bos.galexia.agency/*` Worker route, then recreate the original proxied CNAME:
-`bos` -> `galexia-crm.netlify.app`, TTL Auto. Keep the retained Netlify deployment
-available for recovery. This changes frontend hosting only; it does not roll
-back the migrated API or D1 data.
+Use the Worker's Deployments page to roll back to a previously verified
+Cloudflare version, including its asset bundle. Keep the Custom Domain and
+Access policy in place. Frontend rollback does not roll back the migrated API
+or D1 data.
 
-The Netlify-owned `galexia-crm.netlify.app` hostname retains its redirect to BOS.
-Netlify application builds are stopped after Cloudflare's production build
-succeeds.
+The former Netlify project and `galexia-crm.netlify.app` endpoint returned 404
+at final cutover verification. Recovery must use Cloudflare versions rather
+than the former Netlify project.
