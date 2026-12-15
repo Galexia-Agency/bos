@@ -5,9 +5,12 @@ import { cards, clients, contacts, lists, products, projects } from '../../share
 
 const generated = { id: true, version: true, created_at: true, updated_at: true } as const
 const blankToNull = <S extends z.ZodType>(schema: S) => z.preprocess(value => value === '' ? null : value, schema.nullable()).optional()
-const money = z.union([z.number().finite(), z.string().regex(/^-?\d+(\.\d+)?$/, 'Enter an amount like 12.50')]).transform(String)
+// Money is always stored to two decimals, so an unchanged value compares equal when the form sends it back.
+const money = z.union([z.number().finite(), z.string().regex(/^-?\d+(\.\d+)?$/, 'Enter an amount like 12.50')]).transform(value => Number(value).toFixed(2))
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD')
 const email = z.string().trim().toLowerCase().pipe(z.email())
+// A contact may have several addresses, separated by commas. Google Contacts stores each one.
+const emails = z.string().trim().toLowerCase().min(1).refine(value => value.split(',').every(part => z.email().safeParse(part.trim()).success), 'Enter one or more email addresses')
 const url = z.string().trim().pipe(z.url())
 
 /** An update names the version it was based on and carries only the changed fields. The row id comes from the URL. */
@@ -26,7 +29,7 @@ export const clientUpdate = updateOf(clientInsert)
 
 export const contactInsert = createInsertSchema(contacts, {
   f_name: s => s.trim().min(1),
-  email: () => email,
+  email: () => emails,
   facebook: () => blankToNull(url)
 }).omit(generated)
 export const contactUpdate = updateOf(contactInsert.omit({ client_id: true }))
@@ -47,7 +50,7 @@ export const projectUpdate = updateOf(projectInsert.omit({ client_id: true }))
 
 export const productInsert = createInsertSchema(products, {
   name: s => s.trim().min(1),
-  price: () => money.refine(value => Number(value) >= 0, 'Price cannot be negative').transform(value => Number(value).toFixed(2))
+  price: () => money.refine(value => Number(value) >= 0, 'Price cannot be negative')
 }).omit(generated)
 export const productUpdate = updateOf(productInsert)
 

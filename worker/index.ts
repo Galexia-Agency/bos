@@ -27,6 +27,8 @@ export default {
   fetch(request: Request, env: Env, context: ExecutionContext) {
     if (new URL(request.url).pathname === SOCKET_PATH) return socket(request, env)
 
-    return nitro.fetch(request, env, context)
+    // Static files are served before Nitro's middleware runs, so Access is checked here for every request.
+    return verifyAccess(request.headers.get('Cf-Access-Jwt-Assertion'), env as unknown as Parameters<typeof verifyAccess>[1])
+      .then(allowed => allowed ? nitro.fetch(request, env, context) : new Response('Authentication required', { status: 401 }))
   }
 } satisfies ExportedHandler<Env>

@@ -85,7 +85,7 @@ try {
   assert.equal((await call('/api/bootstrap', 'GET', undefined, { 'CF-Access-Jwt-Assertion': 'invalid' })).status, 401)
   assert.equal((await call('/api/clients', 'POST', { business_name: 'X', business_shortname: 'x' }, { Origin: 'https://example.net' })).status, 403)
   const boot = await json('/api/bootstrap')
-  assert.deepEqual(Object.keys(boot).sort(), ['cards', 'clients', 'contacts', 'lists', 'months', 'products', 'projects', 'syncs'])
+  assert.deepEqual(Object.keys(boot).sort(), ['cards', 'clients', 'contacts', 'incorporation', 'lists', 'months', 'products', 'projects', 'syncs'])
   console.info('Access and bootstrap passed')
 
   // The socket: refused without a token or from a foreign origin, accepted with both, answers pings.

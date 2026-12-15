@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cardInsert, clientUpdate, productInsert, projectInsert, projectUpdate } from '../server/lib/validation'
+import { cardInsert, clientUpdate, contactInsert, productInsert, projectInsert, projectUpdate } from '../server/lib/validation'
 import { between, initialPositions, positionAt } from '../shared/position'
 import { projectOngoingLabel } from '../shared/models/fields'
 
@@ -15,9 +15,13 @@ describe('validation derived from the schema', () => {
     expect(projectInsert.safeParse({ ...project, php: '5.6' }).success).toBe(false)
   })
   it('normalises money to decimal strings and checkbox values to numbers', () => {
-    expect(projectInsert.parse({ ...project, bb_revenue: 12.5, ongoing: true })).toMatchObject({ bb_revenue: '12.5', ongoing: 1 })
+    expect(projectInsert.parse({ ...project, bb_revenue: 12.5, ongoing: true })).toMatchObject({ bb_revenue: '12.50', ongoing: 1 })
     expect(projectInsert.safeParse({ ...project, bb_revenue: '£12' }).success).toBe(false)
     expect(productInsert.parse({ name: 'Care plan', type: 'Monthly', price: '9' }).price).toBe('9.00')
+  })
+  it('accepts several comma-separated contact emails and rejects bad ones', () => {
+    expect(contactInsert.parse({ client_id: 1, f_name: 'Sam', email: 'A@x.test, b@y.test' }).email).toBe('a@x.test, b@y.test')
+    expect(contactInsert.safeParse({ client_id: 1, f_name: 'Sam', email: 'a@x.test, nope' }).success).toBe(false)
   })
   it('requires the version on updates, accepts partial changes and refuses to move a row', () => {
     expect(projectUpdate.safeParse({ name: 'New' }).success).toBe(false)
