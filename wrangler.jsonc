@@ -17,7 +17,7 @@
     "ACCESS_AUD": "30307b6c89c8001191bf27b556916d910494f1700ae92e67f78cf0991532aae5"
   },
   "routes": [
-    { "pattern": "bos.galexia.agency/*", "zone_name": "galexia.agency" }
+    { "pattern": "bos.galexia.agency", "custom_domain": true }
   ],
   "observability": { "enabled": true }
 }

@@ -70,7 +70,7 @@ in `wrangler.jsonc`. Keep the Access application and its policy in place.
 
 ## Continuous deployment
 
-Connect the existing GitHub repository to the `bos` Worker's Builds settings:
+The GitHub repository is connected to the `bos` Worker's Builds settings:
 
 - Production branch: `master`; disable non-production deployment builds.
 - Root directory: repository root.
@@ -87,13 +87,17 @@ build values as GitHub repository Actions variables as well.
 
 ## Cutover and rollback
 
-The December 2026 cutover initially adds the `bos.galexia.agency/*` Worker route
-over the existing proxied `galexia-crm.netlify.app` CNAME. The Worker serves all
-content directly from its asset binding and never fetches the Netlify origin.
-Keep the original Netlify deployment during verification. Removing this Worker
-route restores Netlify; it does not affect the migrated API or D1 data.
+The December 2026 cutover replaced the proxied `galexia-crm.netlify.app` CNAME
+with a Cloudflare Worker Custom Domain for `bos.galexia.agency`. The Worker serves
+all content directly from its asset binding and never fetches the Netlify origin.
+The existing BOS Access application and policy remain in front of this hostname.
 
-After verification, the hostname can be attached as a Worker Custom Domain to
-remove the legacy DNS target. Keep the Netlify-owned `galexia-crm.netlify.app`
-hostname's redirect to BOS, and stop Netlify application builds once Cloudflare's
-production build succeeds.
+For rollback, first remove the Worker Custom Domain and any remaining
+`bos.galexia.agency/*` Worker route, then recreate the original proxied CNAME:
+`bos` -> `galexia-crm.netlify.app`, TTL Auto. Keep the retained Netlify deployment
+available for recovery. This changes frontend hosting only; it does not roll
+back the migrated API or D1 data.
+
+The Netlify-owned `galexia-crm.netlify.app` hostname retains its redirect to BOS.
+Netlify application builds are stopped after Cloudflare's production build
+succeeds.
