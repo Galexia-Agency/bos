@@ -2,9 +2,17 @@
 
 > **Migration in progress.** The old Nuxt 2 frontend lives in `legacy/` as a reference for the port and is removed at cutover. Everything else is the combined Nuxt 4 app. Work lands on the `next` branch; `master` still deploys the current production frontend until cutover.
 
-## API
+## How it fits together
 
-BOS API runs on Nuxt 4 and Nitro's Cloudflare Workers preset with Drizzle ORM and D1. The legacy BOS frontend uses the same root paths, methods and response shapes. [TV-Shows](https://github.com/joebailey26/TV-Shows/tree/2e1ce7921d1b984ed4c5277e0eb252f1bb3d3765) is the reference for Worker bindings, SQL migrations and batch queries.
+One Nuxt 4 app on Cloudflare Workers with Drizzle and D1. Row types, validation and form options all derive from `shared/db/schema.ts`.
+
+- **REST** under `/api`, called with typed `$fetch`. `GET /api/bootstrap` returns everything for first load. Lists and cards, clients, contacts, projects and products are created with `POST` and changed with `PATCH`; lists and cards also move (`POST .../move`, positioned after a named neighbour) and delete. `POST /api/jobs/*` refreshes Pandle data.
+- **Edits carry a version.** A `PATCH` sends only the changed fields and the `version` they were based on. If the row has moved on, nothing is written and the response is `409` with the current row in `data.current`, so the client can merge.
+- **Realtime.** `/ws` upgrades to a WebSocket held by the `BosRoom` Durable Object (hibernation API, so idle tabs cost nothing). Edits go over HTTP; after the write commits the API broadcasts a typed event (`shared/events.ts`). A tab applies a row only if its `version` is newer, and refetches `/api/bootstrap` on reconnect. D1 is always the source of truth, so a missed event heals itself. The upgrade checks the Access token (header or `CF_Authorization` cookie) and the `Origin`.
+- **Images.** `POST /api/images` takes the raw image (PNG, JPEG, GIF or WebP, 10 MB), stores it as a private Cloudflare Image and returns `/api/images/:id`. Pictures are only served through the app, so they sit behind Access. A nightly job deletes uploads no card has referenced for a week.
+- **Pandle** writes are three fixed actions (create customer, update customer, create project). They are never retried, because a repeated create would duplicate the record.
+- `worker/index.ts` is the Worker entry. It wraps Nitro's build to add `/ws` and export `BosRoom`, so run `pnpm build` before `pnpm preview`, which runs the Worker with its Durable Object. `pnpm dev` serves the HTTP API only.
+- `mcp/` is a separate read-only Worker that lets an AI assistant search boards.
 
 ## Development
 
@@ -21,7 +29,7 @@ pnpm build
 node scripts/smoke.mjs
 ```
 
-Use `pnpm dev` for Nuxt development and `pnpm preview` to preview the compiled Worker. The smoke test uses a temporary local D1 instance and generates its own JWT signing key. Keep real backups, secrets and database exports in private storage. The ignored `.private/` directory can hold short-lived local rehearsal files.
+Use `pnpm dev` for the HTTP API and `pnpm build && pnpm preview` for the full Worker including the WebSocket. The smoke test uses a temporary local D1 instance and generates its own JWT signing key. Keep real backups, secrets and database exports in private storage. The ignored `.private/` directory can hold short-lived local rehearsal files.
 
 Generate schema changes with `pnpm migrations:generate:schema`. Review generated SQL, including foreign keys on SQLite table rebuilds, and commit the SQL and Drizzle metadata together. Wrangler records applied migrations. Test the fresh database and upgrade paths before applying to staging. Staging and production have separate Wrangler files because the Nitro-generated configuration for local preview cannot contain named environments.
 
@@ -32,7 +40,7 @@ Generate schema changes with `pnpm migrations:generate:schema`. Review generated
 | Staging | `bos-api-staging` | `api-staging.galexia.agency` |
 | Production | `bos-api` | `api.galexia.agency` |
 
-Use the existing BOS Access application. Configure its audience and team hostname in Wrangler and retain its OPTIONS forwarding so the Worker can apply its origin allowlist. Disable `workers.dev` and deployment preview URLs. Use `WRITE_ENABLED=false` to pause changes, including both Pandle routes, whenever a frozen dataset is needed.
+Use the existing BOS Access application. Configure its audience and team hostname in Wrangler. The app is same-origin, so `ALLOWED_ORIGINS` only needs extra entries for local development. Disable `workers.dev` and deployment preview URLs. Use `WRITE_ENABLED=false` to pause every write (anything but `GET`), including the Pandle jobs, whenever a frozen dataset is needed.
 
 Pipe the legacy `GOOGLE_*` and `PANDLE_*` environment entries over SSH to `pnpm exec tsx scripts/migration/worker-secrets.ts staging` or `production`. The utility uploads the values via Wrangler without printing them. Runner credentials for the deployment workflow belong in the designated GitHub environment, with `CLOUDFLARE_API_TOKEN` and the `CLOUDFLARE_ACCOUNT_ID` variable. Grant the repository read access to the Galexia ESLint package.
 
@@ -66,3 +74,5 @@ pnpm db:boards rollback staging --apply     # rebuild projects.lists from the ta
 Production needs `BOS_FROZEN=yes` for `--apply`: set `WRITE_ENABLED=false`, take a D1 Time Travel bookmark, then run it. The backfill refuses to run over existing rows. A list row with no cards can be removed with `--remove-empty-lists`. The old JSON stays in `projects.lists` until the final cleanup migration, so a rollback is always possible.
 
 Field labels and dropdown options for forms live in `shared/models`. Row types come from `shared/db/schema.ts`.
+
+Cloudinary pictures are copied with `pnpm db:images copy <target> [--apply]` (needs `CLOUDFLARE_API_TOKEN` with Images edit access and `CLOUDFLARE_ACCOUNT_ID`). It reuses pictures it already copied, reports any that fail, and rewrites each card link to `/api/images/:id`.

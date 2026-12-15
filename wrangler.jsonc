@@ -2,6 +2,7 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "bos-api-local",
   "compatibility_date": "2026-12-14",
+  "main": "worker/index.ts",
   "workers_dev": false,
   "preview_urls": false,
   "d1_databases": [
@@ -20,6 +21,10 @@
   "triggers": {
     "crons": []
   },
+  "durable_objects": { "bindings": [{ "name": "BOS_ROOM", "class_name": "BosRoom" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["BosRoom"] }],
+  "images": { "binding": "IMAGES" },
+  "compatibility_flags": ["no_nodejs_compat_v2"],
   "observability": {
     "enabled": true
   }

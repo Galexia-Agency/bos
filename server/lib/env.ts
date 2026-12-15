@@ -2,6 +2,8 @@ import type { H3Event } from 'h3'
 
 export interface Bindings {
   DB: D1Database
+  BOS_ROOM: DurableObjectNamespace<import('../../worker/room').BosRoom>
+  IMAGES: ImagesBinding
   BOS_ENV: 'local' | 'staging' | 'production'
   WRITE_ENABLED: string
   ALLOWED_ORIGINS: string

@@ -1,11 +1,15 @@
 // Every row type is derived from the Drizzle schema. Never write these by hand.
 import type { cards, clients, contacts, images, lists, pandleDashboard, pandleTransactions, products, projects } from './db/schema'
 
-export type Client = typeof clients.$inferSelect
+/** Columns that only exist until the cleanup migration. They never leave the server. */
+export type LegacyClientColumns = 'address'
+export type LegacyProjectColumns = 'lists' | 'pandle_income_transactions' | 'pandle_expenses_transactions' | 'viewer' | 'contributor' | 'admin'
+
+export type Client = Omit<typeof clients.$inferSelect, LegacyClientColumns>
 export type NewClient = typeof clients.$inferInsert
 export type Contact = typeof contacts.$inferSelect
 export type NewContact = typeof contacts.$inferInsert
-export type Project = typeof projects.$inferSelect
+export type Project = Omit<typeof projects.$inferSelect, LegacyProjectColumns>
 export type NewProject = typeof projects.$inferInsert
 export type Product = typeof products.$inferSelect
 export type NewProduct = typeof products.$inferInsert

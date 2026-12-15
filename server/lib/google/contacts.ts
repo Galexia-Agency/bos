@@ -3,9 +3,20 @@ import { createError } from 'h3'
 import { z } from 'zod'
 import { contactOps } from '../../../shared/db/schema'
 import type { Db } from '../db'
-import type { ContactInput } from '../inputs'
 import type { Bindings } from '../env'
 import { sha256, upstream } from '../helpers'
+
+export interface ContactInput {
+  id?: number | null
+  client_id?: number | null
+  f_name?: string | null
+  l_name?: string | null
+  email?: string | null
+  tel?: string | null
+  role?: string | null
+  org?: string | null
+  address?: Record<string, string | null | undefined> | string | null
+}
 
 const record = z.object({
   resourceName: z.string().regex(/^people\/[\w-]+$/),
