@@ -4,7 +4,7 @@ import { largeFields, splitPayload } from '../../server/lib/chunks'
 import { sha256 } from '../../server/lib/helpers'
 import { names, type Dataset, type Row, type Table } from './source'
 
-const literal = (value: Row[string]) => {
+export const literal = (value: Row[string]) => {
   if (value === null) return 'NULL'
   if (typeof value === 'number' && Number.isSafeInteger(value)) return String(value)
   if (typeof value !== 'string') throw new Error('Unexpected source value')
@@ -12,7 +12,7 @@ const literal = (value: Row[string]) => {
   return `CAST(X'${  Buffer.from(value).toString('hex')  }' AS TEXT)`
 }
 
-function insert(table: string, row: Row, ignore = false) {
+export function insert(table: string, row: Row, ignore = false) {
   const columns = Object.keys(row)
   const values = columns.map(c => literal(row[c]!))
 

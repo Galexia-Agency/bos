@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm'
 import { createError } from 'h3'
 import { z } from 'zod'
-import { contactOps } from '../../db/schema'
+import { contactOps } from '../../../shared/db/schema'
 import type { Db } from '../db'
 import type { ContactInput } from '../inputs'
 import type { Bindings } from '../env'

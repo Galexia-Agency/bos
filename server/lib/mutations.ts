@@ -1,6 +1,6 @@
 import { and, eq, isNull, sql } from 'drizzle-orm'
 import { createError, setResponseStatus, type H3Event } from 'h3'
-import { clients, contacts, contactOps, domains, products, projects } from '../db/schema'
+import { clients, contacts, contactOps, domains, products, projects } from '../../shared/db/schema'
 import { expand, pack } from './chunks'
 import { useDb } from './db'
 import { bindings } from './env'

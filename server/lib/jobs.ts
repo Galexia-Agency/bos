@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm'
-import { runs } from '../db/schema'
+import { runs } from '../../shared/db/schema'
 import { refreshMonthly } from '../tasks/sync/monthly-stats'
 import { refreshProjects } from '../tasks/sync/project-profit-loss'
 import type { Bindings } from './env'

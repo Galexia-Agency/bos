@@ -1,6 +1,6 @@
 import { Decimal } from 'decimal.js'
 import { z } from 'zod'
-import { pandleDashboard } from '../../db/schema'
+import { pandleDashboard } from '../../../shared/db/schema'
 import type { Db } from '../db'
 import { batches, timestamp } from '../helpers'
 import type { Pandle } from './signIn'

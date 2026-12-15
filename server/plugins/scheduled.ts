@@ -1,6 +1,6 @@
 import { useDb } from '../lib/db'
 import type { Bindings } from '../lib/env'
-import { clients } from '../db/schema'
+import { clients } from '../../shared/db/schema'
 import { daily } from '../lib/jobs'
 
 export default defineNitroPlugin(nitro => {

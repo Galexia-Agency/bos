@@ -51,3 +51,18 @@ Lint, type checking, tests and the Worker build run as four parallel jobs. The W
 D1 Time Travel was rehearsed on staging by restoring a pre-test bookmark and comparing all source records again. Keep the [D1 recovery instructions](https://developers.cloudflare.com/d1/reference/time-travel/) available during cutover.
 
 The December 2026 cutover routes the existing API hostname through a Worker route on the original proxied DNS record. To freeze the Worker while preserving that route, redeploy with `--var WRITE_ENABLED:false`. The EasyEngine PHP container remains stopped during the observation period. Cron entries 20 and 21 retain their IDs with their commands temporarily set to `true`. To restore the legacy scheduler during rollback, set those commands to `sh -c 'php components/pandle/monthly_stats.php'` and `sh -c 'php components/pandle/project_profit_loss.php'`, respectively.
+
+## Board data migration
+
+Boards move from the `projects.lists` JSON into the `lists` and `cards` tables, and Pandle ledgers into `pandle_transactions`. Apply the D1 migrations first, then use the CLI. Everything is a dry run unless `--apply` is passed.
+
+```sh
+pnpm db:boards backfill staging             # rehearse on an exported copy and print the report
+pnpm db:boards backfill staging --apply     # write, then re-export and verify
+pnpm db:boards verify staging               # tables must still match the saved JSON
+pnpm db:boards rollback staging --apply     # rebuild projects.lists from the tables
+```
+
+Production needs `BOS_FROZEN=yes` for `--apply`: set `WRITE_ENABLED=false`, take a D1 Time Travel bookmark, then run it. The backfill refuses to run over existing rows. A list row with no cards can be removed with `--remove-empty-lists`. The old JSON stays in `projects.lists` until the final cleanup migration, so a rollback is always possible.
+
+Field labels and dropdown options for forms live in `shared/models`. Row types come from `shared/db/schema.ts`.

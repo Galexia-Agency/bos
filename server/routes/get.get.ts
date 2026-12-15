@@ -1,5 +1,5 @@
 import { expand } from '../lib/chunks'
-import { clients, contacts, domains, projects, products, pandleDashboard } from '../db/schema'
+import { clients, contacts, domains, projects, products, pandleDashboard } from '../../shared/db/schema'
 import { useDb } from '../lib/db'
 import { bindings } from '../lib/env'
 
